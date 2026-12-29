@@ -19,20 +19,27 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 #menu .info{margin-top:20px;color:var(--tx2);font-size:11px;max-width:520px;line-height:1.7}
 #game{display:none;position:absolute;inset:0;flex-direction:column}
 #game.active{display:flex}
-#hud{display:flex;justify-content:space-between;padding:10px 18px;background:rgba(2,6,4,.9);border-bottom:1px solid rgba(0,255,157,.2);font-size:12px;letter-spacing:1.5px;flex-shrink:0}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:rgba(2,6,4,.9);border-bottom:1px solid rgba(0,255,157,.2);font-size:12px;letter-spacing:1.5px;flex-shrink:0;gap:10px}
 #hud span{color:var(--acc);font-weight:700}
 #hud .red{color:var(--ko)} #hud .amber{color:var(--warn)}
+#h-exit{background:transparent;border:1px solid var(--tx2);color:var(--tx2);padding:3px 12px;border-radius:4px;font:inherit;font-size:10px;letter-spacing:1px;cursor:pointer}
+#h-exit:hover{border-color:var(--ko);color:var(--ko)}
 #timer-bar{height:3px;background:rgba(0,255,157,.1);flex-shrink:0}
 #timer-fill{height:100%;background:var(--acc);width:100%;transition:width .1s linear}
 #stage-wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:16px}
 #stage{max-width:100%;max-height:100%;background:transparent}
 #question{padding:12px 20px;font-size:16px;font-weight:600;text-align:center;background:rgba(10,17,32,.7);flex-shrink:0}
 #options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:10px 20px 14px;max-width:760px;margin:0 auto;width:100%;flex-shrink:0}
+#options.cubos-grid{grid-template-columns:repeat(4,1fr);max-width:640px}
 .opt{position:relative;background:var(--panel);border:1.5px solid var(--tx2);color:var(--tx);padding:11px 14px;border-radius:6px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;text-align:center}
 .opt:hover:not(:disabled){border-color:var(--acc);box-shadow:0 0 18px rgba(0,255,157,.25)}
 .opt:disabled{cursor:default}
 .opt.ok{border-color:var(--acc);background:rgba(0,255,157,.15);color:var(--acc);box-shadow:0 0 20px rgba(0,255,157,.4)}
 .opt.ko{border-color:var(--ko);background:rgba(255,42,85,.15);color:var(--ko)}
+.opt.cubos-opt{padding:4px;height:130px;display:flex;flex-direction:column}
+.opt.cubos-opt .lbl-cubos{position:absolute;top:3px;left:6px;font-size:13px;font-weight:800;color:var(--acc);z-index:2}
+.opt.cubos-opt .lbl-cubos.ko{color:var(--ko)}
+.opt.cubos-opt canvas{width:100%;flex:1;display:block}
 #feedback{padding:8px 20px;font-size:13px;text-align:center;min-height:40px;flex-shrink:0}
 .fb-ok{color:var(--acc);font-weight:700}
 .fb-ko{color:var(--ko);font-weight:700}
@@ -44,7 +51,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 #result .detail{color:var(--tx2);font-size:13px;margin:6px 0;max-width:500px;line-height:1.7}
 #result button{margin-top:20px;padding:12px 36px;background:var(--acc);color:var(--bg);border:none;font:inherit;font-size:14px;font-weight:800;letter-spacing:2px;cursor:pointer;border-radius:6px}
 #result button:hover{transform:scale(1.04);box-shadow:0 0 30px var(--acc)}
-@media (max-width:640px){#options{grid-template-columns:repeat(2,1fr)}#question{font-size:14px}}
+@media (max-width:640px){#options{grid-template-columns:repeat(2,1fr)}#options.cubos-grid{grid-template-columns:repeat(2,1fr)}#question{font-size:14px}.opt.cubos-opt{height:110px}}
 </style>
 </head>
 <body>
@@ -54,9 +61,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
     <div class="sub">APTITUDES FEAST · ENAIRE</div>
     <button id="btn-practice">PRÁCTICA (infinito)</button>
     <button id="btn-exam" class="alt">SIMULACRO 76/75</button>
-    <a href="feast.html" style="margin-top:8px;color:var(--hi);text-decoration:none;font-size:12px;letter-spacing:1px">→ FEAST I (radar multitarea)</a>
     <div class="info">
-      12 familias · espacio combinatorio &gt;10⁸ · dificultad adaptativa Rasch · 0 backend · 0 coste
+      13 familias · espacio combinatorio &gt;10⁸ · dificultad adaptativa Rasch · 0 backend · 0 coste
     </div>
   </div>
   <div id="game">
@@ -65,6 +71,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
       <div>ACIERTOS <span id="h-ok">0</span></div>
       <div>FALLOS <span id="h-ko" class="red">0</span></div>
       <div>TIEMPO <span id="h-time" class="amber">0:00</span></div>
+      <button id="h-exit">SALIR (Esc)</button>
     </div>
     <div id="timer-bar"><div id="timer-fill"></div></div>
     <div id="stage-wrap"><canvas id="stage"></canvas></div>
@@ -103,6 +110,7 @@ const shuffle = (r, arr) => {
   }
   return a;
 };
+const pickR = (r, arr) => arr[Math.floor(r() * arr.length)];
 const fp = (s) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -135,6 +143,92 @@ const Sfx = (() => {
   };
 })();
 
+// ============================================================
+// CUBOS: pieza que sobra — utilidades 3D portadas del modelo
+// ============================================================
+const CUB = (() => {
+  const N6 = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  const K = c => c[0]+','+c[1]+','+c[2];
+  const norm = s => {
+    const m = [0,1,2].map(j => Math.min(...s.map(a => a[j])));
+    return s.map(a => [a[0]-m[0], a[1]-m[1], a[2]-m[2]]).sort((a,b) => a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
+  };
+  const key = s => s.map(K).join('|');
+  const mul = (a,b) => a.map((row,i) => [0,1,2].map(j => row[0]*b[0][j]+row[1]*b[1][j]+row[2]*b[2][j]));
+  const B = [
+    [[1,0,0],[0,0,-1],[0,1,0]],
+    [[0,0,1],[0,1,0],[-1,0,0]],
+    [[0,-1,0],[1,0,0],[0,0,1]]
+  ];
+  const I = [[1,0,0],[0,1,0],[0,0,1]];
+  const seen = {}, ROT = [I], fr = [I];
+  seen[JSON.stringify(I)] = 1;
+  while (fr.length) {
+    const m = fr.pop();
+    for (const b of B) {
+      const nn = mul(b,m), k = JSON.stringify(nn);
+      if (!seen[k]) { seen[k] = 1; ROT.push(nn); fr.push(nn); }
+    }
+  }
+  const ap = (m,c) => [0,1,2].map(i => m[i][0]*c[0]+m[i][1]*c[1]+m[i][2]*c[2]);
+  const orients = s => {
+    const o = {};
+    for (const m of ROT) {
+      const nn = norm(s.map(c => ap(m,c)));
+      o[key(nn)] = nn;
+    }
+    return Object.values(o);
+  };
+  const canon = s => orients(s).map(key).sort()[0];
+  const mirror = s => norm(s.map(([x,y,z]) => [-x,y,z]));
+  const connected = s => {
+    const set = new Set(s.map(K));
+    const st = [s[0]], vis = new Set([K(s[0])]);
+    while (st.length) {
+      const c = st.pop();
+      for (const d of N6) {
+        const nn = [c[0]+d[0], c[1]+d[1], c[2]+d[2]], k = K(nn);
+        if (set.has(k) && !vis.has(k)) { vis.add(k); st.push(nn); }
+      }
+    }
+    return vis.size === s.length;
+  };
+  const placements = (p, T) => {
+    const tset = new Set(T.map(K)), out = {};
+    for (const o of orients(p)) {
+      const a = o[0];
+      for (const t of T) {
+        const sh = o.map(c => [c[0]-a[0]+t[0], c[1]-a[1]+t[1], c[2]-a[2]+t[2]]);
+        if (sh.every(c => tset.has(K(c)))) {
+          const ks = sh.map(K).sort();
+          out[ks.join('|')] = ks;
+        }
+      }
+    }
+    return Object.values(out);
+  };
+  const tiles = (ps, T) => {
+    if (ps.reduce((a,p) => a+p.length, 0) !== T.length) return false;
+    const pl = ps.map(p => placements(p, T));
+    const used = new Set();
+    const rec = i => {
+      if (i === ps.length) return true;
+      for (const p of pl[i]) {
+        if (p.some(k => used.has(k))) continue;
+        p.forEach(k => used.add(k));
+        if (rec(i+1)) return true;
+        p.forEach(k => used.delete(k));
+      }
+      return false;
+    };
+    return rec(0);
+  };
+  return { N6, K, norm, key, canon, mirror, connected, orients, placements, tiles };
+})();
+
+// ============================================================
+// 13 FAMILIAS
+// ============================================================
 const FAMILIES = {};
 
 FAMILIES.raven = {
@@ -401,6 +495,144 @@ FAMILIES.cubefold = {
   }
 };
 
+// ==== FAMILIA #13: CUBOS - pieza que sobra ====
+FAMILIES.cubos = {
+  id: 'cubos', name: 'Pieza que sobra', construct: 'spatial',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const level = tb < 0.8 ? 2 : tb < 1.3 ? 3 : 4;
+    const LVL = {
+      2: { box: [3,3,3], sizes: [[4,4,4]] },
+      3: { box: [4,3,3], sizes: [[5,4,4],[5,5,4]] },
+      4: { box: [4,4,3], sizes: [[5,5,6],[6,5,5],[5,5,5]] }
+    };
+    const L = LVL[level];
+    const sizes = pickR(r, L.sizes);
+    const n = sizes.reduce((a,b) => a+b, 0);
+
+    const genTarget = () => {
+      for (let t = 0; t < 120; t++) {
+        const s = new Map([['0,0,0', [0,0,0]]]);
+        let g = 0;
+        while (s.size < n && g < 400) {
+          g++;
+          const c = pickR(r, [...s.values()]);
+          const d = pickR(r, CUB.N6);
+          const nc = [c[0]+d[0], c[1]+d[1], c[2]+d[2]];
+          if (nc.every((v,i) => v >= 0 && v < L.box[i])) s.set(CUB.K(nc), nc);
+        }
+        if (s.size < n) continue;
+        const a = [...s.values()];
+        if (a.every(([x,y,z]) => z === 0 || s.has(CUB.K([x,y,z-1])))) {
+          return CUB.norm(a);
+        }
+      }
+      return null;
+    };
+
+    const partition = (T) => {
+      for (let t = 0; t < 80; t++) {
+        const free = new Map(T.map(c => [CUB.K(c), c]));
+        const seeds = [];
+        while (seeds.length < sizes.length) {
+          const c = pickR(r, [...free.values()]);
+          seeds.push(c);
+          free.delete(CUB.K(c));
+        }
+        const parts = seeds.map(c => [c]);
+        let stuck = 0;
+        while (free.size && stuck < 200) {
+          const i = Math.floor(r() * parts.length);
+          if (parts[i].length >= sizes[i]) { stuck++; continue; }
+          const cand = [];
+          for (const c of parts[i]) for (const d of CUB.N6) {
+            const k = CUB.K([c[0]+d[0], c[1]+d[1], c[2]+d[2]]);
+            if (free.has(k)) cand.push(k);
+          }
+          if (!cand.length) { stuck++; continue; }
+          const k = pickR(r, cand);
+          parts[i].push(free.get(k));
+          free.delete(k);
+        }
+        if (free.size || parts.some((p,i) => p.length !== sizes[i])) continue;
+        if (!parts.every(p => CUB.connected(p))) continue;
+        const cs = parts.map(CUB.canon);
+        if (new Set(cs).size < cs.length - 1) continue;
+        return parts;
+      }
+      return null;
+    };
+
+    const distractor = (parts, mode) => {
+      const cs = parts.map(CUB.canon);
+      for (let t = 0; t < 80; t++) {
+        const bi = Math.floor(r() * parts.length);
+        const base = parts[bi];
+        if (mode === 'mirror') {
+          const m = CUB.mirror(base);
+          if (!cs.includes(CUB.canon(m))) return [m, bi];
+          continue;
+        }
+        const s = base.map(c => c.slice());
+        const ri = Math.floor(r() * s.length);
+        const rem = s.splice(ri, 1)[0];
+        if (!CUB.connected(s) || s.length === 0) continue;
+        const set = new Set(s.map(CUB.K));
+        const adj = [];
+        for (const a of s) for (const d of CUB.N6) {
+          const nn = [a[0]+d[0], a[1]+d[1], a[2]+d[2]];
+          if (!set.has(CUB.K(nn)) && CUB.K(nn) !== CUB.K(rem)) adj.push(nn);
+        }
+        if (!adj.length) continue;
+        s.push(pickR(r, adj));
+        const ns = CUB.norm(s);
+        if (cs.includes(CUB.canon(ns))) continue;
+        return [ns, bi];
+      }
+      return [null, -1];
+    };
+
+    const T = genTarget();
+    if (!T) return null;
+    const parts = partition(T);
+    if (!parts) return null;
+    const mode = r() < 0.55 ? 'mirror' : 'move';
+    const [d] = distractor(parts, mode);
+    if (!d) return null;
+    const opts = [...parts, d];
+
+    const good = [];
+    for (let k = 0; k < 4; k++) {
+      if (CUB.tiles(opts.filter((_,i) => i !== k), T)) good.push(k);
+    }
+    if (good.length !== 1 || good[0] !== 3) return null;
+
+    const order = [0,1,2,3];
+    for (let i = 3; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const shownPieces = order.map(i => opts[i]);
+    const ansIdx = order.indexOf(3);
+
+    return {
+      prompt: '¿Qué pieza sobra? Tres encajan exactamente en la figura; una no.',
+      options: ['A','B','C','D'],
+      answer: ansIdx,
+      visual: { type: 'cubos', target: T },
+      optionVisuals: shownPieces,
+      explanation: mode === 'mirror'
+        ? 'La pieza ' + 'ABCD'[ansIdx] + ' es imagen espejo de otra; ningún giro la convierte en válida.'
+        : 'La pieza ' + 'ABCD'[ansIdx] + ' tiene un cubo desplazado y no encaja en ningún hueco.',
+      canon: 'cubos|' + level + '|' + CUB.canon(T) + '|' + shownPieces.map(CUB.canon).sort().join('~'),
+      difficulty: 0.55 + (level - 2) * 0.35
+    };
+  }
+};
+
+// ============================================================
+// ENGINE (Rasch + pool + dedup)
+// ============================================================
 const Engine = (() => {
   const famIds = Object.keys(FAMILIES);
   const pool = {};
@@ -411,7 +643,9 @@ const Engine = (() => {
   function genOne(famId, targetB) {
     const fam = FAMILIES[famId];
     const seen = new Set(Store.get('seen', []));
-    for (let a = 0; a < 40; a++) {
+    const t0 = performance.now();
+    for (let a = 0; a < 25; a++) {
+      if (performance.now() - t0 > 120) break;
       const seed = ((Date.now() ^ (a * 7919) ^ (Math.random() * 0xFFFFFFFF)) >>> 0);
       let puz;
       try { puz = fam.generate(seed, targetB); } catch { continue; }
@@ -467,6 +701,9 @@ const Engine = (() => {
   return { next, record, randomFamily, famIds, FAMILIES };
 })();
 
+// ============================================================
+// RENDERER
+// ============================================================
 const Renderer = (() => {
   const canvas = $('stage');
   const ctx = canvas.getContext('2d');
@@ -729,6 +966,47 @@ const Renderer = (() => {
     ctx.fillText(v.text, W / 2, H / 2);
     ctx.shadowBlur = 0;
   }
+  // ==== CUBOS target (isométrico) ====
+  function drawIsoTarget(v) {
+    const cubes = v.target;
+    const pr = (x,y,z) => [(x-y)*0.866, (x+y)*0.5 - z];
+    const pts = [];
+    cubes.forEach(([x,y,z]) => {
+      for (let dx=0; dx<=1; dx++) for (let dy=0; dy<=1; dy++) for (let dz=0; dz<=1; dz++) pts.push(pr(x+dx,y+dy,z+dz));
+    });
+    const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const scale = Math.min((W - 60)/(x1-x0||1), (H - 60)/(y1-y0||1), 50);
+    const ox = (W - (x1-x0)*scale)/2 - x0*scale;
+    const oy = (H - (y1-y0)*scale)/2 - y0*scale;
+    const sorted = cubes.slice().sort((a,b) => (a[0]+a[1]+a[2]) - (b[0]+b[1]+b[2]));
+    const colors = { top: 'rgba(0,255,157,0.9)', right: 'rgba(0,204,122,0.9)', front: 'rgba(0,170,102,0.9)' };
+    const drawFace = (pts, color) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const q = pr(p[0], p[1], p[2]);
+        const px = ox + q[0]*scale, py = oy + q[1]*scale;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = '#04070d';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    };
+    for (const [x,y,z] of sorted) {
+      drawFace([[x,y,z+1],[x+1,y,z+1],[x+1,y+1,z+1],[x,y+1,z+1]], colors.top);
+      drawFace([[x+1,y,z],[x+1,y+1,z],[x+1,y+1,z+1],[x+1,y,z+1]], colors.right);
+      drawFace([[x,y+1,z],[x+1,y+1,z],[x+1,y+1,z+1],[x,y+1,z+1]], colors.front);
+    }
+    // Etiqueta pequeña indicando cuántos cubos
+    ctx.fillStyle = 'rgba(90,107,140,0.8)';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('FIGURA: ' + cubes.length + ' cubos', 20, 20);
+  }
   function render(visual) {
     clear();
     if (!visual) return;
@@ -743,8 +1021,52 @@ const Renderer = (() => {
     else if (t === 'seq') drawSeq(visual);
     else if (t === 'stroop') drawStroop(visual);
     else if (t === 'text') drawText(visual);
+    else if (t === 'cubos') drawIsoTarget(visual);
   }
-  return { resize, render };
+  // Mini isométrico para opciones de cubos
+  function drawMiniCuboid(cv, cubes) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W2 = cv.clientWidth || 120;
+    const H2 = cv.clientHeight || 100;
+    cv.width = W2 * dpr;
+    cv.height = H2 * dpr;
+    const c2 = cv.getContext('2d');
+    c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2.clearRect(0, 0, W2, H2);
+    const pr = (x,y,z) => [(x-y)*0.866, (x+y)*0.5 - z];
+    const pts = [];
+    cubes.forEach(([x,y,z]) => {
+      for (let dx=0; dx<=1; dx++) for (let dy=0; dy<=1; dy++) for (let dz=0; dz<=1; dz++) pts.push(pr(x+dx,y+dy,z+dz));
+    });
+    const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const scale = Math.min((W2 - 16)/(x1-x0||1), (H2 - 16)/(y1-y0||1), 22);
+    const ox = (W2 - (x1-x0)*scale)/2 - x0*scale;
+    const oy = (H2 - (y1-y0)*scale)/2 - y0*scale;
+    const sorted = cubes.slice().sort((a,b) => (a[0]+a[1]+a[2]) - (b[0]+b[1]+b[2]));
+    const colors = { top: '#00ff9d', right: '#00cc7a', front: '#00aa66' };
+    const drawFace = (pts, color) => {
+      c2.beginPath();
+      pts.forEach((p, i) => {
+        const q = pr(p[0], p[1], p[2]);
+        const px = ox + q[0]*scale, py = oy + q[1]*scale;
+        if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+      });
+      c2.closePath();
+      c2.fillStyle = color;
+      c2.fill();
+      c2.strokeStyle = '#04070d';
+      c2.lineWidth = 1;
+      c2.stroke();
+    };
+    for (const [x,y,z] of sorted) {
+      drawFace([[x,y,z+1],[x+1,y,z+1],[x+1,y+1,z+1],[x,y+1,z+1]], colors.top);
+      drawFace([[x+1,y,z],[x+1,y+1,z],[x+1,y+1,z+1],[x+1,y,z+1]], colors.right);
+      drawFace([[x,y+1,z],[x+1,y+1,z],[x+1,y+1,z+1],[x,y+1,z+1]], colors.front);
+    }
+  }
+  return { resize, render, drawMiniCuboid };
 })();
 
 const State = {
@@ -850,17 +1172,28 @@ function nextQuestion() {
   $('question').textContent = puz.prompt;
   $('feedback').innerHTML = '';
   const optEl = $('options');
+  const isCubos = !!(puz.optionVisuals && puz.optionVisuals.length);
+  optEl.className = isCubos ? 'cubos-grid' : '';
+  optEl.id = 'options';
   optEl.innerHTML = '';
   puz.options.forEach((opt, i) => {
     const btn = document.createElement('button');
     btn.className = 'opt';
-    let inner = `<span style="position:absolute;top:3px;left:6px;font-size:10px;color:var(--tx2)">${i + 1}</span>`;
-    if (puz.visual && puz.visual.type === 'stroop' && ['ROJO','VERDE','AZUL','AMARILLO'].includes(opt)) {
-      const map = { 'ROJO': '#ff4444', 'VERDE': '#00ff9d', 'AZUL': '#38bdf8', 'AMARILLO': '#ffb000' };
-      inner += `<span style="display:inline-block;width:16px;height:16px;border-radius:3px;background:${map[opt]};margin-right:6px;vertical-align:middle"></span>`;
+    if (isCubos) {
+      btn.classList.add('cubos-opt');
+      btn.innerHTML = `<span class="lbl-cubos">${'ABCD'[i]}</span>`;
+      const cv = document.createElement('canvas');
+      btn.appendChild(cv);
+      setTimeout(() => Renderer.drawMiniCuboid(cv, puz.optionVisuals[i]), 0);
+    } else {
+      let inner = `<span style="position:absolute;top:3px;left:6px;font-size:10px;color:var(--tx2)">${i + 1}</span>`;
+      if (puz.visual && puz.visual.type === 'stroop' && ['ROJO','VERDE','AZUL','AMARILLO'].includes(opt)) {
+        const map = { 'ROJO': '#ff4444', 'VERDE': '#00ff9d', 'AZUL': '#38bdf8', 'AMARILLO': '#ffb000' };
+        inner += `<span style="display:inline-block;width:16px;height:16px;border-radius:3px;background:${map[opt]};margin-right:6px;vertical-align:middle"></span>`;
+      }
+      inner += opt;
+      btn.innerHTML = inner;
     }
-    inner += opt;
-    btn.innerHTML = inner;
     btn.onclick = () => submitAnswer(i);
     optEl.appendChild(btn);
   });
@@ -921,8 +1254,10 @@ function endExam() {
 $('btn-practice').addEventListener('click', startPractice);
 $('btn-exam').addEventListener('click', startExam);
 $('res-btn').addEventListener('click', () => { location.reload(); });
+$('h-exit').addEventListener('click', () => { location.reload(); });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { location.reload(); return; }
   if (!State.running) return;
   if (e.key >= '1' && e.key <= '4') {
     const i = parseInt(e.key, 10) - 1;
