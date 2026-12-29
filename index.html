@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CABINA · Aptitudes FEAST</title>
+<style>
+:root{--bg:#04070d;--panel:#0a1120;--acc:#00ff9d;--warn:#ffb000;--ko:#ff2a55;--hi:#00c8ff;--tx:#d8e6ff;--tx2:#5a6b8c}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'Consolas','SF Mono',monospace;font-size:14px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:100;background:radial-gradient(circle,rgba(4,7,13,.94),rgba(4,7,13,.99))}
+#menu h1{font-size:clamp(32px,7vw,64px);letter-spacing:8px;color:var(--acc);text-shadow:0 0 30px var(--acc);margin-bottom:8px}
+#menu .sub{color:var(--tx2);letter-spacing:3px;font-size:12px;margin-bottom:26px}
+#menu button{margin:8px 0;padding:14px 40px;background:var(--acc);color:var(--bg);border:none;font:inherit;font-size:15px;font-weight:800;letter-spacing:2px;cursor:pointer;border-radius:6px;transition:.2s;min-width:280px}
+#menu button:hover{transform:scale(1.04);box-shadow:0 0 30px var(--acc)}
+#menu button.alt{background:transparent;color:var(--tx);border:1.5px solid var(--tx2)}
+#menu button.alt:hover{border-color:var(--tx);box-shadow:none}
+#menu .info{margin-top:20px;color:var(--tx2);font-size:11px;max-width:520px;line-height:1.7}
+#game{display:none;position:absolute;inset:0;flex-direction:column}
+#game.active{display:flex}
+#hud{display:flex;justify-content:space-between;padding:10px 18px;background:rgba(2,6,4,.9);border-bottom:1px solid rgba(0,255,157,.2);font-size:12px;letter-spacing:1.5px;flex-shrink:0}
+#hud span{color:var(--acc);font-weight:700}
+#hud .red{color:var(--ko)} #hud .amber{color:var(--warn)}
+#timer-bar{height:3px;background:rgba(0,255,157,.1);flex-shrink:0}
+#timer-fill{height:100%;background:var(--acc);width:100%;transition:width .1s linear}
+#stage-wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:16px}
+#stage{max-width:100%;max-height:100%;background:transparent}
+#question{padding:12px 20px;font-size:16px;font-weight:600;text-align:center;background:rgba(10,17,32,.7);flex-shrink:0}
+#options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:10px 20px 14px;max-width:760px;margin:0 auto;width:100%;flex-shrink:0}
+.opt{position:relative;background:var(--panel);border:1.5px solid var(--tx2);color:var(--tx);padding:11px 14px;border-radius:6px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;text-align:center}
+.opt:hover:not(:disabled){border-color:var(--acc);box-shadow:0 0 18px rgba(0,255,157,.25)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--acc);background:rgba(0,255,157,.15);color:var(--acc);box-shadow:0 0 20px rgba(0,255,157,.4)}
+.opt.ko{border-color:var(--ko);background:rgba(255,42,85,.15);color:var(--ko)}
+#feedback{padding:8px 20px;font-size:13px;text-align:center;min-height:40px;flex-shrink:0}
+.fb-ok{color:var(--acc);font-weight:700}
+.fb-ko{color:var(--ko);font-weight:700}
+.fb-expl{color:var(--tx2);display:block;margin-top:4px}
+#result{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:50;background:radial-gradient(circle,rgba(4,7,13,.96),rgba(4,7,13,.99))}
+#result.active{display:flex}
+#result h1{font-size:clamp(30px,6vw,52px);letter-spacing:4px;color:var(--acc);text-shadow:0 0 20px var(--acc);margin-bottom:16px}
+#result .score{font-size:clamp(40px,10vw,84px);font-weight:900;color:var(--acc);text-shadow:0 0 30px var(--acc);margin:14px 0}
+#result .detail{color:var(--tx2);font-size:13px;margin:6px 0;max-width:500px;line-height:1.7}
+#result button{margin-top:20px;padding:12px 36px;background:var(--acc);color:var(--bg);border:none;font:inherit;font-size:14px;font-weight:800;letter-spacing:2px;cursor:pointer;border-radius:6px}
+#result button:hover{transform:scale(1.04);box-shadow:0 0 30px var(--acc)}
+@media (max-width:640px){#options{grid-template-columns:repeat(2,1fr)}#question{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="menu">
+    <h1>CABINA</h1>
+    <div class="sub">APTITUDES FEAST · ENAIRE</div>
+    <button id="btn-practice">PRÁCTICA (infinito)</button>
+    <button id="btn-exam" class="alt">SIMULACRO 76/75</button>
+    <a href="feast.html" style="margin-top:8px;color:var(--hi);text-decoration:none;font-size:12px;letter-spacing:1px">→ FEAST I (radar multitarea)</a>
+    <div class="info">
+      12 familias · espacio combinatorio &gt;10⁸ · dificultad adaptativa Rasch · 0 backend · 0 coste
+    </div>
+  </div>
+  <div id="game">
+    <div id="hud">
+      <div>Q <span id="h-q">1</span>/<span id="h-total">∞</span></div>
+      <div>ACIERTOS <span id="h-ok">0</span></div>
+      <div>FALLOS <span id="h-ko" class="red">0</span></div>
+      <div>TIEMPO <span id="h-time" class="amber">0:00</span></div>
+    </div>
+    <div id="timer-bar"><div id="timer-fill"></div></div>
+    <div id="stage-wrap"><canvas id="stage"></canvas></div>
+    <div id="question"></div>
+    <div id="options"></div>
+    <div id="feedback"></div>
+  </div>
+  <div id="result">
+    <h1 id="res-title">EXAMEN</h1>
+    <div class="score" id="res-score">0</div>
+    <div class="detail" id="res-detail"></div>
+    <button id="res-btn">VOLVER AL MENÚ</button>
+  </div>
+</div>
+<script>
+'use strict';
+(function(){
+const CFG = { examQuestions: 76, examMinutes: 75, penalty: 0.33, examMaxScore: 50, passScore: 25, practicePerQ: 30 };
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rng = (seed) => {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+const shuffle = (r, arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const fp = (s) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+};
+const Store = {
+  get(k, d) { try { const v = localStorage.getItem('atc_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('atc_' + k, JSON.stringify(v)); } catch {} }
+};
+
+const Sfx = (() => {
+  let ctx = null;
+  const init = () => { if (ctx) return; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} };
+  const beep = (f, d, t, v) => {
+    if (!ctx) return;
+    try {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = t || 'sine'; o.frequency.value = f;
+      g.gain.value = v || 0.09; g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + d);
+    } catch {}
+  };
+  return {
+    init,
+    ok(){ beep(880, 0.08, 'sine', 0.1); setTimeout(()=>beep(1320, 0.12, 'sine', 0.09), 55); },
+    ko(){ beep(200, 0.2, 'square', 0.08); setTimeout(()=>beep(150, 0.15, 'square', 0.06), 90); },
+    start(){ beep(440, 0.1, 'triangle', 0.1); setTimeout(()=>beep(660, 0.1, 'triangle', 0.1), 90); setTimeout(()=>beep(880, 0.16, 'triangle', 0.1), 180); },
+    over(){ beep(300, 0.25, 'sawtooth', 0.1); setTimeout(()=>beep(200, 0.25, 'sawtooth', 0.1), 200); }
+  };
+})();
+
+const FAMILIES = {};
+
+FAMILIES.raven = {
+  id: 'raven', name: 'Raven 3×3', construct: 'fluid',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const shapeRule = tb > 0.5 ? 'cyclic' : 'constant';
+    const fillRule = tb > 0.7 ? 'cyclic' : 'constant';
+    const countRule = tb > 0.9 ? 'linear' : 'constant';
+    const baseShape = Math.floor(r()*4);
+    const baseFill = Math.floor(r()*3);
+    const items = [];
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+      if (row === 2 && col === 2) { items.push(null); continue; }
+      const sh = shapeRule === 'cyclic' ? (baseShape + col) % 4 : baseShape;
+      const fl = fillRule === 'cyclic' ? (baseFill + row) % 3 : baseFill;
+      const cnt = countRule === 'linear' ? (col + 1) : 1;
+      items.push({ shape: sh, fill: fl, count: cnt });
+    }
+    const ans = { shape: shapeRule === 'cyclic' ? (baseShape + 2) % 4 : baseShape, fill: fillRule === 'cyclic' ? (baseFill + 2) % 3 : baseFill, count: countRule === 'linear' ? 3 : 1 };
+    const lbl = (it) => `${['○','□','△','◇'][it.shape]} ${['vacío','lleno','mixto'][it.fill]} x${it.count}`;
+    const ansTxt = lbl(ans);
+    const dist = [
+      lbl({ shape: (ans.shape + 1) % 4, fill: ans.fill, count: ans.count }),
+      lbl({ shape: ans.shape, fill: (ans.fill + 1) % 3, count: ans.count }),
+      lbl({ shape: ans.shape, fill: ans.fill, count: ans.count === 1 ? 2 : 1 })
+    ];
+    const opts = shuffle(r, [ansTxt, ...dist]);
+    return { prompt: '¿Qué figura completa la matriz 3×3?', options: opts, answer: opts.indexOf(ansTxt), visual: { type: 'raven', items }, explanation: 'La forma rota por columna, el relleno por fila y el conteo ' + (countRule === 'linear' ? '1-2-3' : 'constante') + '.', canon: `raven|${baseShape}|${baseFill}|${shapeRule}|${fillRule}|${countRule}`, difficulty: 0.35 + (shapeRule==='cyclic'?0.2:0) + (fillRule==='cyclic'?0.2:0) + (countRule==='linear'?0.2:0) };
+  }
+};
+
+FAMILIES.numbers = {
+  id: 'numbers', name: 'Series Numéricas', construct: 'fluid',
+  generate(seed, tb) {
+    const r = rng(seed);
+    let seq, next, hint;
+    if (tb > 0.8 && r() < 0.5) {
+      const s1 = 1 + Math.floor(r()*5), s2 = 10 + Math.floor(r()*10);
+      const d1 = 2 + Math.floor(r()*4), d2 = 4 + Math.floor(r()*6);
+      seq = [s1, s2, s1+d1, s2+d2, s1+2*d1, s2+2*d2];
+      next = s1 + 3*d1; hint = 'series alternas';
+    } else {
+      const t = Math.floor(r()*4);
+      if (t === 0) { const s = 1 + Math.floor(r()*9), d = 3 + Math.floor(r()*(8 + tb*6)); seq = [s,s+d,s+2*d,s+3*d]; next = s+4*d; hint = `+${d}`; }
+      else if (t === 1) { const s = 2 + Math.floor(r()*3), ratio = 2 + Math.floor(r()*2); seq = [s,s*ratio,s*ratio*ratio,s*ratio*ratio*ratio]; next = s*ratio*ratio*ratio*ratio; hint = `×${ratio}`; }
+      else if (t === 2) { const a = 1 + Math.floor(r()*5), b = a + 1 + Math.floor(r()*4); seq = [a, b, a+b, a+2*b]; next = 2*a + 3*b; hint = 'suma de dos anteriores'; }
+      else { const b = 1 + Math.floor(r()*4 + tb*3); seq = [b*b, (b+1)*(b+1), (b+2)*(b+2), (b+3)*(b+3)]; next = (b+4)*(b+4); hint = 'cuadrados consecutivos'; }
+    }
+    const set = new Set([next]);
+    let g = 0;
+    while (set.size < 4 && g++ < 40) {
+      const delta = Math.max(1, Math.floor(Math.abs(next)*0.15 + 1 + r()*7));
+      const cand = next + (r()<0.5 ? delta : -delta);
+      if (cand > 0 && cand !== next) set.add(cand);
+    }
+    const opts = shuffle(r, [...set].map(String));
+    return { prompt: `¿Qué número sigue?  ${seq.join(', ')}, ?`, options: opts, answer: opts.indexOf(String(next)), visual: { type: 'seq', seq, kind: 'numbers' }, explanation: `Regla: ${hint}. Respuesta: ${next}.`, canon: `num|${seq.join(',')}|${next}`, difficulty: 0.3 + tb*0.5 };
+  }
+};
+
+FAMILIES.letters = {
+  id: 'letters', name: 'Series de Letras', construct: 'fluid',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const p = ['skip1','skip2','double','reverse'][Math.floor(r()*4)];
+    let seq, next, hint;
+    if (p === 'skip1') { const s = 65 + Math.floor(r()*16); seq = [s,s+2,s+4,s+6].map(c=>String.fromCharCode(c)); next = String.fromCharCode(s+8); hint = 'salta 1 letra'; }
+    else if (p === 'skip2') { const s = 65 + Math.floor(r()*12); seq = [s,s+3,s+6,s+9].map(c=>String.fromCharCode(c)); next = String.fromCharCode(s+12); hint = 'salta 2 letras'; }
+    else if (p === 'double') { const s = 65 + Math.floor(r()*10); seq = [s,s+1,s+3,s+6].map(c=>String.fromCharCode(c)); next = String.fromCharCode(s+10); hint = 'incremento creciente'; }
+    else { const s = 90 - Math.floor(r()*6); seq = [s,s-2,s-4,s-6].map(c=>String.fromCharCode(c)); next = String.fromCharCode(s-8); hint = 'salta 1 hacia atrás'; }
+    const set = new Set([next]);
+    let g = 0;
+    while (set.size < 4 && g++ < 30) {
+      const c = String.fromCharCode(65 + Math.floor(r()*26));
+      if (!seq.includes(c) && c !== next) set.add(c);
+    }
+    const opts = shuffle(r, [...set]);
+    return { prompt: `¿Qué letra sigue?  ${seq.join(', ')}, ?`, options: opts, answer: opts.indexOf(next), visual: { type: 'seq', seq, kind: 'letters' }, explanation: `Regla: ${hint}. Respuesta: ${next}.`, canon: `let|${seq.join(',')}|${next}`, difficulty: 0.3 + tb*0.45 };
+  }
+};
+
+FAMILIES.stroop = {
+  id: 'stroop', name: 'Stroop', construct: 'inhibition',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const words = ['ROJO','VERDE','AZUL','AMARILLO'];
+    const word = words[Math.floor(r()*4)];
+    let ink;
+    if (tb > 0.5 && r() < 0.85) { do { ink = words[Math.floor(r()*4)]; } while (ink === word); }
+    else ink = word;
+    const set = new Set([ink]);
+    while (set.size < 4) set.add(words[Math.floor(r()*4)]);
+    const opts = shuffle(r, [...set]);
+    return { prompt: '¿De qué COLOR está pintada la palabra?', options: opts, answer: opts.indexOf(ink), visual: { type: 'stroop', word, ink }, explanation: `La tinta es ${ink}${word !== ink ? ` (aunque diga ${word})` : ''}.`, canon: `stroop|${word}|${ink}`, difficulty: ink === word ? 0.3 : 0.7 + tb*0.2 };
+  }
+};
+
+FAMILIES.big = {
+  id: 'big', name: 'Cálculo Mental', construct: 'numeric',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const op = ['+','-','×'][Math.floor(r()*3)];
+    const size = tb > 0.7 ? 3 : 2;
+    const lo = size === 3 ? 100 : 10;
+    const hi = size === 3 ? 999 : 99;
+    let a = lo + Math.floor(r()*(hi-lo+1));
+    let b = lo + Math.floor(r()*(hi-lo+1));
+    if (op === '-' && a < b) [a, b] = [b, a];
+    let ans;
+    if (op === '+') ans = a + b;
+    else if (op === '-') ans = a - b;
+    else ans = a * b;
+    const set = new Set([ans]);
+    let g = 0;
+    while (set.size < 4 && g++ < 40) {
+      const delta = Math.max(1, Math.floor(Math.abs(ans)*0.05 + 1 + r()*Math.max(3, ans*0.15)));
+      const cand = ans + (r()<0.5 ? delta : -delta);
+      if (cand > 0 && cand !== ans) set.add(cand);
+    }
+    const opts = shuffle(r, [...set].map(String));
+    return { prompt: `${a} ${op} ${b} = ?`, options: opts, answer: opts.indexOf(String(ans)), visual: { type: 'text', text: `${a} ${op} ${b} = ?` }, explanation: `${a} ${op} ${b} = ${ans}.`, canon: `big|${a}|${op}|${b}`, difficulty: 0.3 + tb*0.45 };
+  }
+};
+
+FAMILIES.percent = {
+  id: 'percent', name: 'Porcentajes', construct: 'numeric',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const base = [20,25,30,40,50,60,75,80,100,120,150,200,250,300][Math.floor(r()*14)];
+    const pct = [5,10,15,20,25,30,40,50,75][Math.floor(r()*9)];
+    const ans = Math.round(base * pct / 100 * 10) / 10;
+    const set = new Set([ans]);
+    let g = 0;
+    while (set.size < 4 && g++ < 30) {
+      const delta = Math.max(0.5, Math.round(Math.abs(ans)*0.2*10)/10);
+      const cand = Math.round((ans + (r()<0.5 ? delta : -delta))*10)/10;
+      if (cand > 0 && cand !== ans) set.add(cand);
+    }
+    const opts = shuffle(r, [...set].map(v => v.toString()));
+    return { prompt: `¿Cuánto es el ${pct}% de ${base}?`, options: opts, answer: opts.indexOf(ans.toString()), visual: { type: 'text', text: `${pct}% de ${base}` }, explanation: `${base} × ${pct}/100 = ${ans}.`, canon: `pct|${base}|${pct}`, difficulty: 0.3 + tb*0.35 };
+  }
+};
+
+FAMILIES.bearing = {
+  id: 'bearing', name: 'Rumbos', construct: 'spatial',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const G = 6 + Math.floor(tb * 4);
+    const a = [Math.floor(r()*G), Math.floor(r()*G)];
+    let b; do { b = [Math.floor(r()*G), Math.floor(r()*G)]; } while (a[0]===b[0] && a[1]===b[1]);
+    let brng = Math.atan2(b[0]-a[0], b[1]-a[1]) * 180/Math.PI;
+    if (brng < 0) brng += 360;
+    brng = Math.round(brng/15)*15;
+    const set = new Set([brng]);
+    let g = 0;
+    while (set.size < 4 && g++ < 30) {
+      const off = (Math.floor(r()*8)+1)*15*(r()<0.5?1:-1);
+      const cand = ((brng+off)%360+360)%360;
+      if (cand !== brng) set.add(cand);
+    }
+    const opts = shuffle(r, [...set].map(v => v + '°'));
+    return { prompt: `Cuadrícula ${G}×${G}. De A(${a[0]},${a[1]}) a B(${b[0]},${b[1]}). Rumbo (0°=N, 90°=E):`, options: opts, answer: opts.indexOf(brng + '°'), visual: { type: 'grid', grid: G, a, b }, explanation: `atan2(${b[0]-a[0]}, ${b[1]-a[1]}) = ${brng}°.`, canon: `bearing|${a.join(',')}|${b.join(',')}|${G}`, difficulty: 0.4 + tb*0.35 };
+  }
+};
+
+FAMILIES.conflict = {
+  id: 'conflict', name: 'Conflictos', construct: 'attention',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const G = 5 + Math.floor(tb * 2);
+    const DX = [0,1,1,1,0,-1,-1,-1], DY = [1,1,0,-1,-1,-1,0,1];
+    const grid = Array.from({length:G}, () => Array(G).fill(-1));
+    const density = 0.4 + tb * 0.35;
+    const n = Math.round(G*G*density);
+    const cells = shuffle(r, Array.from({length:G*G}, (_,i) => i));
+    for (let i = 0; i < n; i++) grid[Math.floor(cells[i]/G)][cells[i]%G] = Math.floor(r()*8);
+    let conflicts = 0;
+    for (let r0 = 0; r0 < G; r0++) for (let c0 = 0; c0 < G; c0++) {
+      if (grid[r0][c0] < 0) continue;
+      const d = grid[r0][c0];
+      let nr = r0+DY[d], nc = c0+DX[d];
+      while (nr>=0 && nr<G && nc>=0 && nc<G) {
+        if (grid[nr][nc] >= 0) {
+          const d2 = grid[nr][nc];
+          if (DX[d2] === -DX[d] && DY[d2] === -DY[d]) conflicts++;
+          break;
+        }
+        nr += DY[d]; nc += DX[d];
+      }
+    }
+    const has = conflicts > 0;
+    return { prompt: '¿Hay dos flechas apuntándose en línea recta?', options: ['CONFLICTO','SIN CONFLICTO'], answer: has ? 0 : 1, visual: { type: 'arrows', grid, size: G }, explanation: has ? `Sí, ${conflicts} conflicto(s).` : 'Ninguna flecha apunta a otra.', canon: `conflict|${grid.map(r=>r.join('')).join('|')}`, difficulty: 0.4 + tb*0.4 };
+  }
+};
+
+FAMILIES.spot = {
+  id: 'spot', name: 'Lados', construct: 'spatial',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const syms = ['●','▲','■','◆','★','✚'];
+    const s1 = syms[Math.floor(r()*syms.length)];
+    let s2; do { s2 = syms[Math.floor(r()*syms.length)]; } while (s2 === s1);
+    const left = r() < 0.5 ? s1 : s2;
+    const right = left === s1 ? s2 : s1;
+    const asked = r() < 0.5 ? s1 : s2;
+    const views = tb > 0.7 ? ['front','back','upsideDown'] : ['front','back'];
+    const view = views[Math.floor(r()*views.length)];
+    let ansIdx;
+    if (view === 'front') ansIdx = asked === left ? 1 : 0;
+    else if (view === 'back') ansIdx = asked === left ? 0 : 1;
+    else ansIdx = asked === left ? 1 : 0;
+    return { prompt: `Vista: ${view==='front'?'FRENTE':view==='back'?'ESPALDA':'BOCA ABAJO'}. ¿En qué lado ve el observador el ${asked}?`, options: ['IZQUIERDA','DERECHA'], answer: ansIdx, visual: { type: 'figure', view, left, right }, explanation: view==='front' ? 'De frente: izq figura = der observador.' : view==='back' ? 'De espaldas: izq figura = izq observador.' : 'Boca abajo invierte.', canon: `spot|${view}|${left}|${right}|${asked}`, difficulty: view==='upsideDown' ? 0.85 : 0.4 };
+  }
+};
+
+FAMILIES.matching = {
+  id: 'matching', name: 'Comparación Visual', construct: 'attention',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const n = 5 + Math.floor(tb * 3);
+    const figA = Array.from({length: n}, () => ({ x: 10 + Math.floor(r()*75), y: 10 + Math.floor(r()*75), size: 10 + Math.floor(r()*14), shape: Math.floor(r()*3), color: Math.floor(r()*3) }));
+    const isSame = r() < 0.5;
+    let figB;
+    if (isSame) figB = figA.map(f => ({ ...f, x: f.x + (r()<0.5?1:-1), y: f.y + (r()<0.5?1:-1) }));
+    else { figB = figA.map(f => ({...f})); const idx = Math.floor(r()*n); figB[idx].shape = (figB[idx].shape + 1) % 3; }
+    return { prompt: '¿Las dos figuras son idénticas o diferentes?', options: ['IDÉNTICAS','DIFERENTES'], answer: isSame ? 0 : 1, visual: { type: 'matching', figA, figB }, explanation: isSame ? 'Mismas formas, tamaños y colores.' : 'Una forma cambió.', canon: `match|${JSON.stringify(figA)}|${isSame}`, difficulty: 0.4 + tb*0.4 };
+  }
+};
+
+FAMILIES.rules = {
+  id: 'rules', name: 'Reglas', construct: 'fluid',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const ruleTypes = ['shape','color','both'];
+    const ruleType = ruleTypes[Math.floor(r()*ruleTypes.length)];
+    const targetShape = Math.floor(r()*4);
+    const targetColor = Math.floor(r()*4);
+    const examples = [];
+    for (let i = 0; i < 4; i++) {
+      const sh = Math.floor(r()*4), co = Math.floor(r()*4);
+      const inA = ruleType === 'shape' ? sh === targetShape : ruleType === 'color' ? co === targetColor : (sh === targetShape && co === targetColor);
+      examples.push({ shape: sh, color: co, category: inA ? 'A' : 'B' });
+    }
+    const testShape = Math.floor(r()*4), testColor = Math.floor(r()*4);
+    const testInA = ruleType === 'shape' ? testShape === targetShape : ruleType === 'color' ? testColor === targetColor : (testShape === targetShape && testColor === targetColor);
+    return { prompt: '¿A qué categoría pertenece el símbolo de la derecha?', options: ['Categoría A','Categoría B'], answer: testInA ? 0 : 1, visual: { type: 'rules', examples, test: { shape: testShape, color: testColor } }, explanation: `Regla: ${ruleType==='shape'?`misma forma que los A` : ruleType==='color'?`mismo color que los A` : `misma forma Y color que los A`}.`, canon: `rules|${ruleType}|${targetShape}|${targetColor}|${testShape}|${testColor}`, difficulty: 0.5 + tb*0.35 };
+  }
+};
+
+FAMILIES.cubefold = {
+  id: 'cubefold', name: 'Plegado de Cubo', construct: 'spatial',
+  generate(seed, tb) {
+    const r = rng(seed);
+    const symbols = ['A','B','C','D','E','F'];
+    const sh = shuffle(r, symbols);
+    const [T, L, F, R, D, B] = sh;
+    const opposites = [[T,D],[L,R],[F,B]];
+    const pairIdx = Math.floor(r()*3);
+    const [a, b] = r() < 0.5 ? [opposites[pairIdx][0], opposites[pairIdx][1]] : [opposites[pairIdx][1], opposites[pairIdx][0]];
+    const distract = sh.filter(x => x !== b && x !== a).slice(0, 3);
+    const opts = shuffle(r, [b, ...distract]);
+    return { prompt: `Al plegar la red en cruz, ¿qué cara queda OPUESTA a la cara ${a}?`, options: opts, answer: opts.indexOf(b), visual: { type: 'cubefold', faces: { T, L, F, R, D, B } }, explanation: `En la red en cruz, ${a} es opuesta a ${b}.`, canon: `cubefold|${a}|${b}|${sh.join('')}`, difficulty: 0.45 + tb*0.4 };
+  }
+};
+
+const Engine = (() => {
+  const famIds = Object.keys(FAMILIES);
+  const pool = {};
+  const getTheta = (id) => Store.get('theta_' + id, 0);
+  const setTheta = (id, v) => Store.set('theta_' + id, clamp(v, -2.5, 2.5));
+  const pCorrect = (th, b) => 1 / (1 + Math.exp(-(th - b)));
+  const fisher = (th, b) => { const p = pCorrect(th, b); return p * (1 - p); };
+  function genOne(famId, targetB) {
+    const fam = FAMILIES[famId];
+    const seen = new Set(Store.get('seen', []));
+    for (let a = 0; a < 40; a++) {
+      const seed = ((Date.now() ^ (a * 7919) ^ (Math.random() * 0xFFFFFFFF)) >>> 0);
+      let puz;
+      try { puz = fam.generate(seed, targetB); } catch { continue; }
+      if (!puz || !puz.options || puz.answer < 0) continue;
+      if (new Set(puz.options.map(String)).size !== puz.options.length) continue;
+      const fingerprint = fp(famId + '|' + puz.canon);
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      Store.set('seen', [...seen].slice(-6000));
+      puz.familyId = famId;
+      puz.construct = fam.construct;
+      return puz;
+    }
+    return null;
+  }
+  function fill(famId, targetB) {
+    if (!pool[famId]) pool[famId] = [];
+    let g = 0;
+    while (pool[famId].length < 2 && g++ < 3) {
+      const p = genOne(famId, targetB);
+      if (p) pool[famId].push(p); else break;
+    }
+  }
+  function next(famId, targetB) {
+    const theta = getTheta(famId);
+    if (!pool[famId] || !pool[famId].length) fill(famId, targetB);
+    if (!pool[famId] || !pool[famId].length) {
+      famId = famIds[Math.floor(Math.random() * famIds.length)];
+      fill(famId, targetB);
+    }
+    const arr = pool[famId];
+    if (!arr.length) return null;
+    let bestI = 0, bestV = -1;
+    for (let i = 0; i < arr.length; i++) {
+      const info = fisher(theta, arr[i].difficulty || 0.5);
+      if (info > bestV) { bestV = info; bestI = i; }
+    }
+    const p = arr.splice(bestI, 1)[0];
+    setTimeout(() => fill(famId, targetB), 40);
+    return p;
+  }
+  function record(famId, ok, b) {
+    const th = getTheta(famId);
+    const p = pCorrect(th, b || 0.5);
+    setTheta(famId, th + 0.45 * ((ok ? 1 : 0) - p));
+    const stats = Store.get('stats', {});
+    if (!stats[famId]) stats[famId] = { t: 0, g: 0 };
+    stats[famId].t++;
+    if (ok) stats[famId].g++;
+    Store.set('stats', stats);
+  }
+  function randomFamily() { return famIds[Math.floor(Math.random() * famIds.length)]; }
+  return { next, record, randomFamily, famIds, FAMILIES };
+})();
+
+const Renderer = (() => {
+  const canvas = $('stage');
+  const ctx = canvas.getContext('2d');
+  const COLORS = ['#00ff9d', '#ffb000', '#38bdf8', '#c084fc', '#ff2a55', '#22d3ee'];
+  let W = 800, H = 400;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const wrap = $('stage-wrap');
+    const rect = wrap.getBoundingClientRect();
+    W = Math.max(200, rect.width - 40);
+    H = Math.max(200, rect.height - 40);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', () => { resize(); });
+  function clear() { ctx.fillStyle = '#04070d'; ctx.fillRect(0, 0, W, H); }
+  function drawRaven(v) {
+    const cell = Math.min(W * 0.14, H * 0.22);
+    const gap = 10;
+    const total = cell * 3 + gap * 2;
+    const ox = (W - total) / 2;
+    const oy = (H - total) / 2;
+    ctx.strokeStyle = 'rgba(0,255,157,0.35)';
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const x = ox + c * (cell + gap);
+      const y = oy + r * (cell + gap);
+      ctx.fillStyle = 'rgba(10,17,32,0.85)';
+      ctx.fillRect(x, y, cell, cell);
+      ctx.strokeRect(x, y, cell, cell);
+      const it = v.items[r * 3 + c];
+      if (it === null) {
+        ctx.fillStyle = 'rgba(0,255,157,0.25)';
+        ctx.font = `bold ${Math.round(cell * 0.5)}px monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('?', x + cell / 2, y + cell / 2);
+      } else {
+        drawRavenItem(x + cell / 2, y + cell / 2, cell * 0.32, it);
+      }
+    }
+  }
+  function drawRavenItem(cx, cy, rad, item) {
+    const { shape, fill, count } = item;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 / count) * i - Math.PI / 2;
+      const px = cx + (count > 1 ? Math.cos(ang) * rad * 0.45 : 0);
+      const py = cy + (count > 1 ? Math.sin(ang) * rad * 0.45 : 0);
+      const rr = count > 1 ? rad * 0.5 : rad;
+      ctx.beginPath();
+      if (shape === 0) ctx.arc(px, py, rr, 0, Math.PI * 2);
+      else if (shape === 1) ctx.rect(px - rr, py - rr, rr * 2, rr * 2);
+      else if (shape === 2) { ctx.moveTo(px, py - rr); ctx.lineTo(px + rr, py + rr); ctx.lineTo(px - rr, py + rr); ctx.closePath(); }
+      else { ctx.moveTo(px, py - rr); ctx.lineTo(px + rr, py); ctx.lineTo(px, py + rr); ctx.lineTo(px - rr, py); ctx.closePath(); }
+      if (fill === 0) { ctx.strokeStyle = '#00ff9d'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      else if (fill === 1) { ctx.fillStyle = '#00ff9d'; ctx.fill(); }
+      else { ctx.fillStyle = 'rgba(0,255,157,0.35)'; ctx.fill(); ctx.strokeStyle = '#00ff9d'; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+  }
+  function drawGrid(v) {
+    const G = v.grid;
+    const size = Math.min(W * 0.7, H * 0.7);
+    const cell = size / G;
+    const ox = (W - size) / 2, oy = (H - size) / 2;
+    ctx.fillStyle = 'rgba(0,255,157,0.03)';
+    ctx.fillRect(ox, oy, size, size);
+    ctx.strokeStyle = 'rgba(0,255,157,0.25)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= G; i++) {
+      ctx.beginPath(); ctx.moveTo(ox + i * cell, oy); ctx.lineTo(ox + i * cell, oy + size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ox, oy + i * cell); ctx.lineTo(ox + size, oy + i * cell); ctx.stroke();
+    }
+    const drawP = (p, lbl, col) => {
+      const x = ox + (p[0] + 0.5) * cell;
+      const y = oy + (G - p[1] - 0.5) * cell;
+      ctx.shadowColor = col; ctx.shadowBlur = 12;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(7, cell * 0.24), 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#04070d';
+      ctx.font = `bold ${Math.max(11, Math.round(cell * 0.28))}px monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, x, y);
+    };
+    drawP(v.a, 'A', '#00ff9d');
+    drawP(v.b, 'B', '#ffb000');
+    ctx.fillStyle = '#5a6b8c';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < G; i++) {
+      ctx.fillText(String(i), ox + (i + 0.5) * cell, oy + size + 14);
+      ctx.fillText(String(i), ox - 14, oy + (G - i - 0.5) * cell);
+    }
+  }
+  function drawArrows(v) {
+    const G = v.size;
+    const size = Math.min(W * 0.75, H * 0.75);
+    const cell = size / G;
+    const ox = (W - size) / 2, oy = (H - size) / 2;
+    const DX = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
+    const DY = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
+    for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+      const x = ox + c * cell, y = oy + r * cell;
+      ctx.strokeStyle = 'rgba(0,255,157,0.12)';
+      ctx.strokeRect(x, y, cell, cell);
+      const d = v.grid[r][c];
+      if (d < 0) continue;
+      const cx = x + cell / 2, cy = y + cell / 2;
+      const dx = DX[d] * cell * 0.28, dy = DY[d] * cell * 0.28;
+      ctx.strokeStyle = '#00ff9d';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - dx, cy - dy);
+      ctx.lineTo(cx + dx, cy + dy);
+      ctx.stroke();
+      const ax = cx + dx, ay = cy + dy;
+      const px = -dy, py = dx;
+      ctx.fillStyle = '#00ff9d';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - dx * 0.35 + px * 0.2, ay - dy * 0.35 + py * 0.2);
+      ctx.lineTo(ax - dx * 0.35 - px * 0.2, ay - dy * 0.35 - py * 0.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  function drawFigure(v) {
+    const cx = W / 2, cy = H / 2;
+    ctx.fillStyle = '#00c8ff'; ctx.shadowColor = '#00c8ff'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(cx, cy - 70, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(cx - 16, cy - 46, 32, 62);
+    ctx.fillRect(cx - 100, cy - 24, 84, 8);
+    ctx.fillRect(cx + 16, cy - 24, 84, 8);
+    ctx.shadowBlur = 0;
+    const hand = (x, y, sym, col) => {
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#04070d';
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(sym, x, y);
+    };
+    hand(cx - 110, cy - 20, v.left, '#ffb000');
+    hand(cx + 110, cy - 20, v.right, '#ff2a55');
+    ctx.fillStyle = '#d8e6ff';
+    ctx.font = '13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('VISTA: ' + (v.view === 'front' ? 'FRENTE' : v.view === 'back' ? 'ESPALDA' : 'BOCA ABAJO'), cx, H - 30);
+  }
+  function drawMatching(v) {
+    const half = W / 2;
+    const drawFig = (fig, offsetX) => {
+      const scale = Math.min(half * 0.9, H * 0.85) / 100;
+      for (const f of fig) {
+        const x = offsetX + f.x * scale;
+        const y = H / 2 - 40 + (f.y - 40) * scale;
+        const sz = f.size * scale * 0.5;
+        ctx.beginPath();
+        if (f.shape === 0) ctx.arc(x, y, sz, 0, Math.PI * 2);
+        else if (f.shape === 1) ctx.rect(x - sz, y - sz, sz * 2, sz * 2);
+        else { ctx.moveTo(x, y - sz); ctx.lineTo(x + sz, y + sz); ctx.lineTo(x - sz, y + sz); ctx.closePath(); }
+        ctx.fillStyle = COLORS[f.color];
+        ctx.fill();
+      }
+    };
+    drawFig(v.figA, half * 0.5);
+    drawFig(v.figB, half * 1.5);
+    ctx.strokeStyle = 'rgba(0,255,157,0.3)';
+    ctx.beginPath(); ctx.moveTo(half, 20); ctx.lineTo(half, H - 60); ctx.stroke();
+    ctx.fillStyle = '#5a6b8c';
+    ctx.font = '13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('FIGURA A', half * 0.5, H - 30);
+    ctx.fillText('FIGURA B', half * 1.5, H - 30);
+  }
+  function drawRules(v) {
+    const cellSize = Math.min(W * 0.1, 70);
+    const gap = 16;
+    const totalW = 5 * cellSize + 4 * gap + 50;
+    const ox = (W - totalW) / 2;
+    const oy = H / 2 - cellSize / 2;
+    const drawItem = (x, y, shape, color, category) => {
+      const cx = x + cellSize / 2, cy = y + cellSize / 2;
+      ctx.beginPath();
+      if (shape === 0) ctx.arc(cx, cy, cellSize * 0.35, 0, Math.PI * 2);
+      else if (shape === 1) ctx.rect(cx - cellSize * 0.35, cy - cellSize * 0.35, cellSize * 0.7, cellSize * 0.7);
+      else if (shape === 2) { ctx.moveTo(cx, cy - cellSize * 0.35); ctx.lineTo(cx + cellSize * 0.35, cy + cellSize * 0.35); ctx.lineTo(cx - cellSize * 0.35, cy + cellSize * 0.35); ctx.closePath(); }
+      else { ctx.moveTo(cx, cy - cellSize * 0.35); ctx.lineTo(cx + cellSize * 0.35, cy); ctx.lineTo(cx, cy + cellSize * 0.35); ctx.lineTo(cx - cellSize * 0.35, cy); ctx.closePath(); }
+      ctx.fillStyle = COLORS[color];
+      ctx.fill();
+      if (category) {
+        ctx.fillStyle = '#00ff9d';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(category, cx, y + cellSize + 14);
+      }
+    };
+    for (let i = 0; i < v.examples.length; i++) {
+      const ex = v.examples[i];
+      drawItem(ox + i * (cellSize + gap), oy, ex.shape, ex.color, ex.category);
+    }
+    const sepX = ox + 4 * (cellSize + gap);
+    ctx.strokeStyle = 'rgba(0,255,157,0.3)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(sepX, oy); ctx.lineTo(sepX, oy + cellSize); ctx.stroke();
+    ctx.setLineDash([]);
+    drawItem(sepX + gap, oy, v.test.shape, v.test.color, '?');
+  }
+  function drawCubefold(v) {
+    const f = v.faces;
+    const cell = Math.min(W * 0.09, H * 0.15);
+    const ox = (W - cell * 4) / 2;
+    const oy = (H - cell * 4) / 2;
+    const pos = { T: [1, 0], L: [0, 1], F: [1, 1], R: [2, 1], D: [1, 2], B: [1, 3] };
+    const cols = { T: '#c084fc', L: '#22d3ee', F: '#ff4444', R: '#ffb000', D: '#5a6b8c', B: '#00ff9d' };
+    for (const k in pos) {
+      const [c, r] = pos[k];
+      const x = ox + c * cell, y = oy + r * cell;
+      ctx.fillStyle = cols[k];
+      ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = '#04070d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, cell, cell);
+      ctx.fillStyle = '#04070d';
+      ctx.font = `bold ${Math.round(cell * 0.42)}px monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(f[k], x + cell / 2, y + cell / 2);
+    }
+  }
+  function drawSeq(v) {
+    const y = H / 2;
+    ctx.fillStyle = v.kind === 'letters' ? '#00c8ff' : '#00ff9d';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 18;
+    ctx.font = `bold ${Math.min(56, W / (v.seq.length + 1.5))}px monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const step = Math.min(120, W / (v.seq.length + 1));
+    const sx = W / 2 - (v.seq.length - 1) * step / 2;
+    for (let i = 0; i < v.seq.length; i++) ctx.fillText(String(v.seq[i]), sx + i * step, y);
+    ctx.fillText('?', sx + v.seq.length * step, y);
+    ctx.shadowBlur = 0;
+  }
+  function drawStroop(v) {
+    const map = { 'ROJO': '#ff4444', 'VERDE': '#00ff9d', 'AZUL': '#38bdf8', 'AMARILLO': '#ffb000' };
+    ctx.fillStyle = map[v.ink];
+    ctx.shadowColor = map[v.ink];
+    ctx.shadowBlur = 26;
+    ctx.font = `bold ${Math.min(92, W / 5)}px monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(v.word, W / 2, H / 2);
+    ctx.shadowBlur = 0;
+  }
+  function drawText(v) {
+    ctx.fillStyle = '#00ff9d'; ctx.shadowColor = '#00ff9d'; ctx.shadowBlur = 14;
+    ctx.font = `bold ${Math.min(48, W / 8)}px monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(v.text, W / 2, H / 2);
+    ctx.shadowBlur = 0;
+  }
+  function render(visual) {
+    clear();
+    if (!visual) return;
+    const t = visual.type;
+    if (t === 'raven') drawRaven(visual);
+    else if (t === 'grid') drawGrid(visual);
+    else if (t === 'arrows') drawArrows(visual);
+    else if (t === 'figure') drawFigure(visual);
+    else if (t === 'matching') drawMatching(visual);
+    else if (t === 'rules') drawRules(visual);
+    else if (t === 'cubefold') drawCubefold(visual);
+    else if (t === 'seq') drawSeq(visual);
+    else if (t === 'stroop') drawStroop(visual);
+    else if (t === 'text') drawText(visual);
+  }
+  return { resize, render };
+})();
+
+const State = {
+  mode: null, running: false, current: null, answered: false,
+  qIndex: 0, correct: 0, wrong: 0, startTime: 0, qStart: 0,
+  timerHandle: null, examQ: [], examAnswers: []
+};
+
+function startPractice() {
+  Sfx.init(); Sfx.start();
+  State.mode = 'practice'; State.running = true;
+  State.qIndex = 0; State.correct = 0; State.wrong = 0;
+  State.startTime = performance.now(); State.qStart = State.startTime;
+  $('menu').style.display = 'none';
+  $('result').classList.remove('active');
+  $('game').classList.add('active');
+  $('h-total').textContent = '∞';
+  setTimeout(() => { Renderer.resize(); nextQuestion(); startTimer(); }, 50);
+}
+
+function startExam() {
+  Sfx.init(); Sfx.start();
+  State.mode = 'exam'; State.running = true;
+  State.qIndex = 0; State.correct = 0; State.wrong = 0;
+  State.examAnswers = []; State.examQ = [];
+  State.startTime = performance.now();
+  $('menu').style.display = 'none';
+  $('result').classList.remove('active');
+  $('game').classList.add('active');
+  $('h-total').textContent = CFG.examQuestions;
+  $('question').textContent = 'Generando examen (76 preguntas)...';
+  $('options').innerHTML = '';
+  $('h-q').textContent = '0';
+  setTimeout(() => {
+    Renderer.resize();
+    let attempts = 0;
+    while (State.examQ.length < CFG.examQuestions && attempts < 200) {
+      attempts++;
+      const famId = Engine.famIds[attempts % Engine.famIds.length];
+      const tb = clamp(0.35 + (State.examQ.length / CFG.examQuestions) * 0.6, 0.35, 1.5);
+      const puz = Engine.next(famId, tb);
+      if (puz) State.examQ.push(puz);
+    }
+    nextQuestion();
+    startTimer();
+  }, 100);
+}
+
+function startTimer() {
+  if (State.timerHandle) clearInterval(State.timerHandle);
+  State.timerHandle = setInterval(() => {
+    if (!State.running) return;
+    const now = performance.now();
+    if (State.mode === 'exam') {
+      const limit = CFG.examMinutes * 60;
+      const remaining = Math.max(0, limit - (now - State.startTime) / 1000);
+      const m = Math.floor(remaining / 60), s = Math.floor(remaining % 60);
+      $('h-time').textContent = m + ':' + String(s).padStart(2, '0');
+      $('timer-fill').style.width = (remaining / limit * 100) + '%';
+      if (remaining <= 0) endExam();
+    } else {
+      const limit = CFG.practicePerQ;
+      const remaining = Math.max(0, limit - (now - State.qStart) / 1000);
+      $('h-time').textContent = '0:' + String(Math.floor(remaining)).padStart(2, '0');
+      $('timer-fill').style.width = (remaining / limit * 100) + '%';
+      if (remaining <= 0 && !State.answered && State.current) {
+        State.answered = true;
+        State.wrong++;
+        $('h-ko').textContent = State.wrong;
+        document.querySelectorAll('.opt').forEach((b, i) => {
+          b.disabled = true;
+          if (i === State.current.answer) b.classList.add('ok');
+        });
+        Sfx.ko();
+        $('feedback').innerHTML = `<div class="fb-ko">⏱ Tiempo agotado</div><span class="fb-expl">${State.current.explanation || ''}</span>`;
+        State.qIndex++;
+        setTimeout(nextQuestion, 1400);
+      }
+    }
+  }, 100);
+}
+
+let nextTimeout = null;
+function nextQuestion() {
+  if (!State.running) return;
+  if (nextTimeout) { clearTimeout(nextTimeout); nextTimeout = null; }
+  State.answered = false;
+  let puz;
+  if (State.mode === 'exam') {
+    if (State.qIndex >= State.examQ.length) { endExam(); return; }
+    puz = State.examQ[State.qIndex];
+  } else {
+    const famId = Engine.randomFamily();
+    const theta = Store.get('theta_' + famId, 0);
+    const tb = clamp(0.35 + Math.log(1 + State.qIndex) * 0.15 + theta * 0.3, 0.35, 2.2);
+    puz = Engine.next(famId, tb);
+    if (!puz) { nextTimeout = setTimeout(nextQuestion, 100); return; }
+  }
+  State.current = puz;
+  State.qStart = performance.now();
+  $('h-q').textContent = State.qIndex + 1;
+  Renderer.render(puz.visual);
+  $('question').textContent = puz.prompt;
+  $('feedback').innerHTML = '';
+  const optEl = $('options');
+  optEl.innerHTML = '';
+  puz.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    let inner = `<span style="position:absolute;top:3px;left:6px;font-size:10px;color:var(--tx2)">${i + 1}</span>`;
+    if (puz.visual && puz.visual.type === 'stroop' && ['ROJO','VERDE','AZUL','AMARILLO'].includes(opt)) {
+      const map = { 'ROJO': '#ff4444', 'VERDE': '#00ff9d', 'AZUL': '#38bdf8', 'AMARILLO': '#ffb000' };
+      inner += `<span style="display:inline-block;width:16px;height:16px;border-radius:3px;background:${map[opt]};margin-right:6px;vertical-align:middle"></span>`;
+    }
+    inner += opt;
+    btn.innerHTML = inner;
+    btn.onclick = () => submitAnswer(i);
+    optEl.appendChild(btn);
+  });
+}
+
+function submitAnswer(idx) {
+  if (State.answered || !State.current) return;
+  State.answered = true;
+  const ok = idx === State.current.answer;
+  if (State.mode === 'practice') Engine.record(State.current.familyId, ok, State.current.difficulty || 0.5);
+  if (ok) State.correct++; else State.wrong++;
+  $('h-ok').textContent = State.correct;
+  $('h-ko').textContent = State.wrong;
+  document.querySelectorAll('.opt').forEach((b, i) => {
+    b.disabled = true;
+    if (State.mode === 'practice') {
+      if (i === State.current.answer) b.classList.add('ok');
+      if (i === idx && !ok) b.classList.add('ko');
+    }
+  });
+  if (State.mode === 'practice') {
+    if (ok) Sfx.ok(); else Sfx.ko();
+    $('feedback').innerHTML = ok
+      ? `<div class="fb-ok">✓ Correcto</div><span class="fb-expl">${State.current.explanation || ''}</span>`
+      : `<div class="fb-ko">✗ Incorrecto — era: ${State.current.options[State.current.answer]}</div><span class="fb-expl">${State.current.explanation || ''}</span>`;
+    State.qIndex++;
+    nextTimeout = setTimeout(nextQuestion, ok ? 700 : 1400);
+  } else {
+    State.examAnswers.push(ok);
+    State.qIndex++;
+    nextTimeout = setTimeout(nextQuestion, 50);
+  }
+}
+
+function endExam() {
+  State.running = false;
+  if (State.timerHandle) clearInterval(State.timerHandle);
+  if (nextTimeout) { clearTimeout(nextTimeout); nextTimeout = null; }
+  const total = State.examQ.length;
+  const correct = State.examAnswers.filter(x => x).length;
+  const wrong = State.examAnswers.filter(x => !x).length;
+  const penalty = wrong * CFG.penalty;
+  const raw = correct - penalty;
+  const scaled = Math.max(0, (raw / Math.max(1, total)) * CFG.examMaxScore);
+  const passed = scaled >= CFG.passScore;
+  Sfx.over();
+  $('res-title').textContent = passed ? 'APTO' : 'NO APTO';
+  $('res-title').style.color = passed ? 'var(--acc)' : 'var(--ko)';
+  $('res-score').textContent = scaled.toFixed(2) + ' / ' + CFG.examMaxScore;
+  $('res-score').style.color = passed ? 'var(--acc)' : 'var(--ko)';
+  $('res-detail').innerHTML =
+    `Aciertos: ${correct} · Errores: ${wrong} · Penalización: -${penalty.toFixed(2)}<br>` +
+    `Nota bruta: ${raw.toFixed(2)} / ${total}<br>` +
+    `Escalada: ${scaled.toFixed(2)} / ${CFG.examMaxScore} · Mínimo: ${CFG.passScore}`;
+  $('result').classList.add('active');
+}
+
+$('btn-practice').addEventListener('click', startPractice);
+$('btn-exam').addEventListener('click', startExam);
+$('res-btn').addEventListener('click', () => { location.reload(); });
+
+document.addEventListener('keydown', e => {
+  if (!State.running) return;
+  if (e.key >= '1' && e.key <= '4') {
+    const i = parseInt(e.key, 10) - 1;
+    if (State.current && i < State.current.options.length) submitAnswer(i);
+  }
+});
+
+window.addEventListener('DOMContentLoaded', () => { Renderer.resize(); });
+})();
+</script>
+</body>
+</html>
